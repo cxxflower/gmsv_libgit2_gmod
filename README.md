@@ -1,15 +1,15 @@
 # gmsv_libgit2
 
-Серверный бинарный модуль Garry's Mod (`gmsv`) для работы с Git из Lua через [libgit2](https://libgit2.org/).
+A server-side Garry's Mod binary module (`gmsv`) for working with Git from Lua via [libgit2](https://libgit2.org/).
 
 - Язык/стек: Rust + [gmod-rs](https://github.com/WilliamVenner/gmod-rs) + [git2-rs](https://github.com/rust-lang/git2-rs) (биндинги libgit2).
-- Без внешнего `git` и без системных `.so/.dll` зависимостей: libgit2 и OpenSSL vendored и линкуются статически в модуль.
-- Блокирующие операции (`clone`, `fetch`, `push`, `pull`, `rebase` и т.д.) выполняются **неблокирующе**: возвращают `Task` и выполняются в worker-потоке.
-- Модуль рассчитан на **server-side** использование (GMod server / `x86-64` branch).
+- No external `git` and no system `.so/.dll` dependencies: libgit2 and OpenSSL are vendored and statically linked into the module.
+- Blocking operations (`clone`, `fetch`, `push`, `pull`, `rebase`, etc.) run **non-blockingly**: they return a `Task` and execute in a worker thread.
+- The module is intended for **server-side** use (GMod server / `x86-64` branch).
 
 Документация GMod по бинарным модулям: <https://wiki.facepunch.com/gmod/Creating_Binary_Modules> (страница Rust: <https://wiki.facepunch.com/gmod/Creating_Binary_Modules:_Rust>).
 
-## Содержание
+## Contents
 
 - [Установка](#установка)
 - [Сборка](#сборка)
@@ -21,23 +21,23 @@
 - [Примеры для GMod-сервера](#примеры-для-gmod-сервера)
 - [Ограничения и безопасность](#ограничения-и-безопасность)
 
-## Установка
+## Installation
 
 1. Соберите модуль под нужную платформу (см. [Сборка](#сборка)).
 2. Переименуйте файл по правилам именования бинарных модулей GMod.
 3. Положите файл в `garrysmod/lua/bin/`.
 4. Загрузите в Lua: `require("libgit2")`.
 
-| Платформа | Цель сборки | Файл сборки | Имя в `garrysmod/lua/bin/` |
+| Platform | Build target | Build artifact | Имя в `garrysmod/lua/bin/` |
 |---|---|---|---|
 | Linux x64 (`x86-64` branch) | `x86_64-unknown-linux-gnu` | `libgmsv_libgit2.so` | `gmsv_libgit2_linux64.dll` |
 | Linux x86 (main) | `i686-unknown-linux-gnu` | `libgmsv_libgit2.so` | `gmsv_libgit2_linux.dll` |
 | Windows x64 (`x86-64` branch) | `x86_64-pc-windows-msvc` | `gmsv_libgit2.dll` | `gmsv_libgit2_win64.dll` |
 | Windows x86 (main) | `i686-pc-windows-msvc` | `gmsv_libgit2.dll` | `gmsv_libgit2_win32.dll` |
 
-> Важно: по соглашению GMod на Linux/macOS модуль тоже кладётся с расширением `.dll` (фактически это `.so`). См. <https://wiki.facepunch.com/gmod/Creating_Binary_Modules:_CMake#naminglocation>.
+> Important: по соглашению GMod на Linux/macOS модуль тоже кладётся с расширением `.dll` (фактически это `.so`). См. <https://wiki.facepunch.com/gmod/Creating_Binary_Modules:_CMake#naminglocation>.
 
-Проверка после установки:
+Check after installation:
 
 ```lua
 -- lua/autorun/server/git_check.lua
@@ -47,13 +47,13 @@ print("[libgit2] version:", util.TableToJSON(libgit2.version()))
 print("[libgit2] features:", util.TableToJSON(libgit2.features()))
 ```
 
-## Сборка
+## Build
 
-Требования:
-- Rust nightly (gmod-rs использует nightly feature).
-- Целевой toolchain для выбранной платформы.
+Requirements:
+- Rust nightly (gmod-rs uses a nightly feature).
+- Target toolchain for the selected platform.
 
-Команды:
+Commands:
 
 ```bash
 # Linux x64
@@ -69,14 +69,14 @@ cargo build --release --target x86_64-pc-windows-msvc
 cargo build --release --target i686-pc-windows-msvc
 ```
 
-Особенности сборки:
+Build notes:
 - `git2` используется с features `vendored-libgit2`, `vendored-openssl`, `https`, `ssh` — сторонние git/libgit2/openssl runtime не нужны.
 - На Linux системный `glibc` остаётся системной зависимостью среды запуска (это нормально для бинарного модуля GMod).
 - `rust-toolchain.toml` фиксирует nightly.
 
-## Модель работы
+## How it works
 
-### Асинхронность (неблокирующе)
+### Asynchronous (non-blocking)
 
 Все потенциально блокирующие операции выполняются в Rust worker-пуле и возвращают объект `Task` сразу.
 
@@ -100,7 +100,7 @@ hook.Add("Think", "my_git_poll", function()
 end)
 ```
 
-Также можно передать callback: модуль сам зарегистрирует `Think`-хук (`gmsv_libgit2_drain`) и вызовет callback на главном потоке.
+You can also pass a callback: the module registers a `Think` hook (`gmsv_libgit2_drain`) and calls the callback on the main thread.
 
 ```lua
 -- Открываем существующий репозиторий
@@ -156,7 +156,7 @@ end)
 
 Ограничений по путям нет (по требованию): можно работать с любым путём, доступным процессу сервера.
 
-## Покрытие API
+## API coverage
 
 | Область | Реализовано | Не реализовано / примечания |
 |---|---|---|
@@ -190,7 +190,7 @@ require("libgit2")
 
 Возвращает таблицу с версией libgit2.
 
-**Возврат:** `{ major = number, minor = number, rev = number, string = "x.y.z", crate = "..." }`
+**Returns:** `{ major = number, minor = number, rev = number, string = "x.y.z", crate = "..." }`
 
 ```lua
 -- Получаем версию libgit2, с которой собран модуль
@@ -212,7 +212,7 @@ end
 
 Возвращает поддерживаемые возможности сборки.
 
-**Возврат:** `{ https = bool, ssh = bool, nsec = bool }`
+**Returns:** `{ https = bool, ssh = bool, nsec = bool }`
 
 ```lua
 -- Смотрим, собран ли модуль с поддержкой HTTPS/SSH
@@ -233,10 +233,10 @@ end
 
 Открывает существующий репозиторий.
 
-**Параметры:**
+**Parameters:**
 - `path` (`string`) — путь к репозиторию (рабочая директория или `.git`).
 
-**Возврат:** `Task` (результат `ok` — `Repository`).
+**Returns:** `Task` (результат `ok` — `Repository`).
 
 ```lua
 -- Открываем существующий репозиторий по пути
@@ -261,11 +261,11 @@ local t = libgit2.open("/srv/gmod/data/configs")
 
 Создаёт новый репозиторий.
 
-**Параметры:**
+**Parameters:**
 - `path` (`string`) — путь.
 - `bare` (`boolean`, опц.) — bare-репозиторий (по умолчанию `false`).
 
-**Возврат:** `Task` (результат `ok` — `Repository`).
+**Returns:** `Task` (результат `ok` — `Repository`).
 
 ```lua
 -- Создаём обычный репозиторий (с рабочей папкой)
@@ -291,7 +291,7 @@ end)
 
 Клонирует репозиторий.
 
-**Параметры:**
+**Parameters:**
 - `url` (`string`) — URL удалённого репозитория.
 - `path` (`string`) — локальный путь назначения.
 - `opts` (`table`, опц.):
@@ -299,7 +299,7 @@ end)
   - `bare` (`boolean`) — bare clone.
   - `cred` (`table`) — учётные данные.
 
-**Возврат:** `Task` (результат `ok` — `Repository`).
+**Returns:** `Task` (результат `ok` — `Repository`).
 
 ```lua
 -- Клонируем удалённый репозиторий
@@ -330,10 +330,10 @@ end)
 
 Ищет корень репозитория, начиная с `path`.
 
-**Параметры:**
+**Parameters:**
 - `path` (`string`).
 
-**Возврат:** `Task` (результат `ok` — строка пути).
+**Returns:** `Task` (результат `ok` — строка пути).
 
 ```lua
 -- Ищем корень git-репозитория от указанного пути
@@ -356,10 +356,10 @@ end)
 
 Проверяет, является ли путь git-репозиторием (синхронно).
 
-**Параметры:**
+**Parameters:**
 - `path` (`string`).
 
-**Возврат:** `boolean`.
+**Returns:** `boolean`.
 
 ```lua
 -- Проверяем, является ли путь git-репозиторием
@@ -404,7 +404,7 @@ end)
 
 Проверяет состояние задачи (неблокирующе).
 
-**Возврат:**
+**Returns:**
 - `"pending"` — ещё выполняется.
 - `"ok", result` — завершено успешно.
 - `"error", err` — ошибка (`err` — таблица `{code,class,message}`).
@@ -440,7 +440,7 @@ end
 
 Запрашивает отмену задачи.
 
-**Возврат:** `boolean` (удалось ли пометить как отменённую).
+**Returns:** `boolean` (удалось ли пометить как отменённую).
 
 ```lua
 -- Клонируем удалённый репозиторий
@@ -461,7 +461,7 @@ end
 
 Проверяет, завершена ли задача (успех/ошибка/отмена).
 
-**Возврат:** `boolean`.
+**Returns:** `boolean`.
 
 ```lua
 -- Проверяем, завершилась ли задача
@@ -482,7 +482,7 @@ end
 
 Возвращает накопленные события прогресса (массив) и очищает буфер.
 
-**Возврат:** `table` (массив).
+**Returns:** `table` (массив).
 
 ```lua
 -- Забираем события прогресса задачи
@@ -504,7 +504,7 @@ end)
 
 Возвращает числовой ID задачи.
 
-**Возврат:** `number`.
+**Returns:** `number`.
 
 ```lua
 -- Получаем ID задачи для логов
@@ -531,7 +531,7 @@ MsgN("started task #" .. t:id())
 
 Освобождает handle репозитория.
 
-**Возврат:** `true` или `nil, err`.
+**Returns:** `true` или `nil, err`.
 
 ```lua
 -- Освобождаем репозиторий
@@ -548,7 +548,7 @@ if not ok then print(err.message) end
 
 Внутренний ID handle.
 
-**Возврат:** `number`.
+**Returns:** `number`.
 
 ```lua
 -- Получаем ID задачи для логов
@@ -565,7 +565,7 @@ MsgN("repo handle #" .. id)
 
 Путь к `.git` директории.
 
-**Возврат:** `string`.
+**Returns:** `string`.
 
 ```lua
 -- Получаем путь к .git
@@ -581,7 +581,7 @@ file.Write("last_repo.txt", repo:path())
 
 Рабочая директория (или `nil` для bare).
 
-**Возврат:** `string|nil`.
+**Returns:** `string|nil`.
 
 ```lua
 -- Получаем путь к рабочей папке
@@ -596,7 +596,7 @@ if wd then print("workdir:", wd) else print("bare repo") end
 
 #### `repo:is_bare()`
 
-**Возврат:** `boolean`.
+**Returns:** `boolean`.
 
 ```lua
 -- Проверяем, bare-репозиторий или обычный
@@ -610,7 +610,7 @@ if repo:is_bare() then return end
 
 #### `repo:is_empty()`
 
-**Возврат:** `boolean`.
+**Returns:** `boolean`.
 
 ```lua
 -- Проверяем, есть ли уже коммиты
@@ -624,7 +624,7 @@ local empty = repo:is_empty()
 
 #### `repo:is_shallow()`
 
-**Возврат:** `boolean`.
+**Returns:** `boolean`.
 
 ```lua
 -- Проверяем, неполная ли история
@@ -640,7 +640,7 @@ if repo:is_shallow() then print("Неполная история") end
 
 Состояние репозитория (`clean`, `merge`, `rebase`, `cherry_pick` и т.д.).
 
-**Возврат:** `string`.
+**Returns:** `string`.
 
 ```lua
 -- Смотрим текущее состояние репозитория
@@ -658,7 +658,7 @@ end
 
 Информация о HEAD.
 
-**Возврат:** `table` (`name`, `shorthand`, `is_branch`, `oid` и т.д.) или `nil, err`.
+**Returns:** `table` (`name`, `shorthand`, `is_branch`, `oid` и т.д.) или `nil, err`.
 
 ```lua
 -- Смотрим, куда указывает HEAD
@@ -678,9 +678,9 @@ end
 
 Устанавливает HEAD.
 
-**Параметры:** `name` (`string`) — refname, например `refs/heads/main`.
+**Parameters:** `name` (`string`) — refname, например `refs/heads/main`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Переключаем HEAD на другую ссылку
@@ -698,7 +698,7 @@ local t = repo:set_head("refs/heads/develop")
 
 Очищает состояние репозитория (MERGE/CHERRY_PICK/rebase state).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Сбрасываем незавершённое состояние репозитория
@@ -714,7 +714,7 @@ repo:state_cleanup()
 
 Читает/очищает сообщение репозитория (например MERGE_MSG).
 
-**Возврат:** `Task<string|bool>`.
+**Returns:** `Task<string|bool>`.
 
 ```lua
 -- Читаем служебное сообщение Git
@@ -732,9 +732,9 @@ repo:remove_message(function(ok) print("cleaned:", ok) end)
 
 #### `repo:config_get(key)`
 
-**Параметры:** `key` (`string`).
+**Parameters:** `key` (`string`).
 
-**Возврат:** `Task<string|number|bool|nil>`.
+**Returns:** `Task<string|number|bool|nil>`.
 
 ```lua
 -- Читаем значение из git config
@@ -752,9 +752,9 @@ end)
 
 #### `repo:config_set(key, value)`
 
-**Параметры:** `key` (`string`), `value` (`string`).
+**Parameters:** `key` (`string`), `value` (`string`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Записываем значение в git config
@@ -769,9 +769,9 @@ repo:config_set("core.autocrlf", "false")
 
 #### `repo:config_delete(key)`
 
-**Параметры:** `key` (`string`).
+**Parameters:** `key` (`string`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем ключ из git config
@@ -789,7 +789,7 @@ repo:config_delete("old.key")
 
 Список ссылок.
 
-**Возврат:** `Task<table[]>` (элементы: `name`, `shorthand`, `oid`).
+**Returns:** `Task<table[]>` (элементы: `name`, `shorthand`, `oid`).
 
 ```lua
 -- Получаем список ссылок
@@ -809,9 +809,9 @@ end)
 
 Создаёт прямую ссылку.
 
-**Параметры:** `name` (`string`), `target` (`string` revspec), `force` (`bool`, опц.).
+**Parameters:** `name` (`string`), `target` (`string` revspec), `force` (`bool`, опц.).
 
-**Возврат:** `Task<string>` (имя ссылки).
+**Returns:** `Task<string>` (имя ссылки).
 
 ```lua
 -- Создаём ссылку
@@ -825,9 +825,9 @@ repo:ref_create("refs/tags/marker", "HEAD", true)
 
 #### `repo:ref_delete(name)`
 
-**Параметры:** `name` (`string`).
+**Parameters:** `name` (`string`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем ссылку
@@ -843,9 +843,9 @@ repo:ref_delete("refs/tags/tmp")
 
 Создаёт символическую ссылку.
 
-**Параметры:** `name`, `target` (refname), `force`.
+**Parameters:** `name`, `target` (refname), `force`.
 
-**Возврат:** `Task<string>`.
+**Returns:** `Task<string>`.
 
 ```lua
 -- Создаём символическую ссылку
@@ -859,9 +859,9 @@ repo:reference_symbolic_create("refs/heads/alias", "refs/heads/master", false)
 
 #### `repo:reference_name_to_id(name)`
 
-**Параметры:** `name` (`string`).
+**Parameters:** `name` (`string`).
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Получаем OID по имени ссылки
@@ -875,9 +875,9 @@ repo:reference_name_to_id("refs/heads/main", function(oid) end)
 
 #### `repo:reference_glob(glob)`
 
-**Параметры:** `glob` (`string`), например `"refs/heads/*"`.
+**Parameters:** `glob` (`string`), например `"refs/heads/*"`.
 
-**Возврат:** `Task<string[]>`.
+**Returns:** `Task<string[]>`.
 
 ```lua
 -- Ищем ссылки по маске
@@ -893,9 +893,9 @@ repo:reference_glob("refs/remotes/origin/*", function(names) end)
 
 #### `repo:revparse(spec)`
 
-**Параметры:** `spec` (`string`) — например `HEAD~1`, `main`, `abc123`.
+**Parameters:** `spec` (`string`) — например `HEAD~1`, `main`, `abc123`.
 
-**Возврат:** `Task<table>` (`oid`, `kind`).
+**Returns:** `Task<table>` (`oid`, `kind`).
 
 ```lua
 -- Разбираем revspec в объект
@@ -915,7 +915,7 @@ repo:revparse("origin/main", function(obj) print(obj.oid) end)
 
 **Параметры opts:** `push` (revspec), `push_head` (bool, default true), `hide` (revspec), `topo`, `time`, `reverse`, `limit`.
 
-**Возврат:** `Task<string[]>`.
+**Returns:** `Task<string[]>`.
 
 ```lua
 -- Обходим историю коммитов
@@ -931,9 +931,9 @@ repo:revwalk({ push = "main", hide = "v1.0.0", limit = 100 }, function(oids) end
 
 #### `repo:reflog(name?)`
 
-**Параметры:** `name` (`string`, по умолчанию `"HEAD"`).
+**Parameters:** `name` (`string`, по умолчанию `"HEAD"`).
 
-**Возврат:** `Task<table[]>` (`new_oid`, `old_oid`, `message`, `committer`).
+**Returns:** `Task<table[]>` (`new_oid`, `old_oid`, `message`, `committer`).
 
 ```lua
 -- Читаем журнал изменений ссылки
@@ -949,7 +949,7 @@ repo:reflog("refs/heads/main", function(entries) PrintTable(entries) end)
 
 #### `repo:reflog_append(name, oid, message?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Добавляем запись в reflog
@@ -963,7 +963,7 @@ repo:reflog_append("refs/heads/main", someOid, "deploy marker")
 
 #### `repo:reflog_delete(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем reflog ссылки
@@ -981,7 +981,7 @@ repo:reflog_delete("HEAD", function(ok) end)
 
 **Параметры opts:** `include_untracked` (bool), `recurse_untracked` (bool), `include_ignored` (bool), `pathspec` (string).
 
-**Возврат:** `Task<table[]>` (элементы: `path`, `flags`).
+**Returns:** `Task<table[]>` (элементы: `path`, `flags`).
 
 ```lua
 -- Получаем статус файлов (git status)
@@ -1002,7 +1002,7 @@ repo:status({ include_ignored = true, pathspec = "lua/" }, function(list) PrintT
 
 Статус одного файла.
 
-**Возврат:** `Task<string[]>` (флаги).
+**Returns:** `Task<string[]>` (флаги).
 
 ```lua
 -- Получаем статус одного файла
@@ -1018,7 +1018,7 @@ repo:status_file("garrysmod.cfg", function(flags) end)
 
 #### `repo:is_path_ignored(path)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Проверяем, игнорируется ли путь
@@ -1036,7 +1036,7 @@ repo:is_path_ignored("logs/server.log")
 
 Добавляет файл в индекс (как `git add <path>`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Добавляем файл в индекс (staging)
@@ -1052,7 +1052,7 @@ repo:add_path("gamemodes/mymode/gamemode/init.lua")
 
 Добавляет/обновляет файлы (`*`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Добавляем все изменения в индекс
@@ -1070,7 +1070,7 @@ repo:add_all("lua")
 
 Удаляет путь из индекса.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Убираем файл из индекса
@@ -1086,7 +1086,7 @@ repo:remove_path("addons/old/init.lua")
 
 Список записей индекса.
 
-**Возврат:** `Task<table[]>` (`path`, `oid`, `file_size`, `mode`).
+**Returns:** `Task<table[]>` (`path`, `oid`, `file_size`, `mode`).
 
 ```lua
 -- Смотрим записи индекса
@@ -1106,7 +1106,7 @@ end)
 
 Список конфликтов индекса.
 
-**Возврат:** `Task<table[]>` (`ancestor`, `our`, `their`).
+**Returns:** `Task<table[]>` (`ancestor`, `our`, `their`).
 
 ```lua
 -- Проверяем конфликты в индексе
@@ -1124,7 +1124,7 @@ repo:index_conflicts(function(c) print("conflicts:", #c) end)
 
 Пишет индекс в tree-объект.
 
-**Возврат:** `Task<string>` (tree OID).
+**Returns:** `Task<string>` (tree OID).
 
 ```lua
 -- Записываем индекс в tree-объект
@@ -1140,7 +1140,7 @@ local t = repo:index_write_tree()
 
 Читает tree в индекс.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Загружаем tree в индекс
@@ -1158,7 +1158,7 @@ Checkout (по умолчанию HEAD / safe).
 
 **Параметры opts:** `rev`, `force`, `path`, `set_head`, `all`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Восстанавливаем файлы/переключаем состояние
@@ -1176,7 +1176,7 @@ Checkout из индекса.
 
 **Параметры opts:** `force`, `path`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Восстанавливаем файлы из индекса
@@ -1192,9 +1192,9 @@ repo:checkout_index({ path = "README.txt" }, function(ok) end)
 
 Reset на ревизию.
 
-**Параметры:** `rev` (`string`), `opts.mode` (`"soft"|"mixed"|"hard"`, default mixed).
+**Parameters:** `rev` (`string`), `opts.mode` (`"soft"|"mixed"|"hard"`, default mixed).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Делаем git reset на нужную ревизию
@@ -1210,9 +1210,9 @@ repo:reset("origin/main", { mode = "hard" })
 
 Снимает файл со stage (как `git reset -- <path>`).
 
-**Параметры:** `rev` (`string|nil`), `path` (`string`).
+**Parameters:** `rev` (`string|nil`), `path` (`string`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Убираем файл из staging (unstage)
@@ -1230,9 +1230,9 @@ repo:reset_default("HEAD", "config.txt")
 
 Создаёт коммит из текущего индекса.
 
-**Параметры:** `message` (`string`), opts: `name`, `email`, `update_ref`.
+**Parameters:** `message` (`string`), opts: `name`, `email`, `update_ref`.
 
-**Возврат:** `Task<string>` (OID коммита).
+**Returns:** `Task<string>` (OID коммита).
 
 ```lua
 -- Создаём коммит из индекса
@@ -1254,7 +1254,7 @@ repo:commit("Auto save", { name = "Auto", email = "auto@local" })
 
 Информация о коммите.
 
-**Возврат:** `Task<table>` (`oid`, `summary`, `message`, `author`, `committer`, `time`, `parents`).
+**Returns:** `Task<table>` (`oid`, `summary`, `message`, `author`, `committer`, `time`, `parents`).
 
 ```lua
 -- Получаем информацию о коммите
@@ -1274,7 +1274,7 @@ repo:commit_lookup("abc123", function(c) PrintTable(c.parents) end)
 
 **Параметры opts:** `rev`, `limit`, `topo`, `time`, `reverse`.
 
-**Возврат:** `Task<table[]>`.
+**Returns:** `Task<table[]>`.
 
 ```lua
 -- Получаем историю коммитов
@@ -1292,7 +1292,7 @@ repo:log({ rev = "origin/main", limit = 50, reverse = false }, function(commits)
 
 #### `repo:object_lookup(rev)`
 
-**Возврат:** `Task<table>` (`oid`, `kind`).
+**Returns:** `Task<table>` (`oid`, `kind`).
 
 ```lua
 -- Находим git-объект по revspec
@@ -1308,7 +1308,7 @@ repo:object_lookup("v1.0.0")
 
 Читает blob (содержимое файла по ревизии).
 
-**Возврат:** `Task<table>` (`oid`, `size`, `is_binary`, `content`).
+**Returns:** `Task<table>` (`oid`, `size`, `is_binary`, `content`).
 
 ```lua
 -- Читаем содержимое файла из git
@@ -1328,9 +1328,9 @@ end)
 
 Создаёт blob в ODB.
 
-**Параметры:** `content` (`string`).
+**Parameters:** `content` (`string`).
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Создаём blob-объект из данных
@@ -1346,7 +1346,7 @@ repo:blob_create(util.TableToJSON({ ok = true }))
 
 Листинг tree (по умолчанию `HEAD^{tree}`).
 
-**Возврат:** `Task<table[]>` (`name`, `oid`, `kind`, `filemode`).
+**Returns:** `Task<table[]>` (`name`, `oid`, `kind`, `filemode`).
 
 ```lua
 -- Получаем список файлов/папок в tree
@@ -1364,7 +1364,7 @@ repo:tree("main:lua", function(entries) PrintTable(entries) end)
 
 Читает сырой объект из ODB.
 
-**Возврат:** `Task<table>` (`oid`, `size`, `kind`, `data`).
+**Returns:** `Task<table>` (`oid`, `size`, `kind`, `data`).
 
 ```lua
 -- Читаем сырой объект из ODB
@@ -1382,7 +1382,7 @@ repo:odb_read(oid, function(obj) file.Write("obj.bin", obj.data) end)
 
 Пишет сырой объект в ODB (`blob|tree|commit|tag`).
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Записываем сырой объект в ODB
@@ -1396,7 +1396,7 @@ repo:odb_write("blob", file.Read("data/x.bin", "GAME") or "")
 
 #### `repo:odb_exists(oid)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Проверяем, есть ли объект в ODB
@@ -1412,9 +1412,9 @@ repo:odb_exists("deadbeef")
 
 Хеширует объект без записи (sync).
 
-**Параметры:** `data` (`string`), `kind` (`string`, default `"blob"`).
+**Parameters:** `data` (`string`), `kind` (`string`, default `"blob"`).
 
-**Возврат:** `string` OID или `nil, err`.
+**Returns:** `string` OID или `nil, err`.
 
 ```lua
 -- Считаем OID для данных без записи
@@ -1431,7 +1431,7 @@ local oid = repo:odb_hash("tree content", "tree")
 
 Перебирает OID объектов в ODB.
 
-**Возврат:** `Task<string[]>`.
+**Returns:** `Task<string[]>`.
 
 ```lua
 -- Перебираем объекты в ODB
@@ -1451,7 +1451,7 @@ repo:odb_foreach()
 
 **Параметры opts:** `revs` (table-array revspecs) — если не задано, пакуются объекты от HEAD.
 
-**Возврат:** `Task<table>` (`written`, `added`, `hash`, `size`, `data`).
+**Returns:** `Task<table>` (`written`, `added`, `hash`, `size`, `data`).
 
 ```lua
 -- Собираем pack-файл
@@ -1471,7 +1471,7 @@ repo:pack({}, function(p) file.Write("repo.pack", p.data) end)
 
 **Параметры opts:** `type` = `"local" | "remote" | nil`.
 
-**Возврат:** `Task<table[]>` (`name`, `is_head`, `type`, `oid`).
+**Returns:** `Task<table[]>` (`name`, `is_head`, `type`, `oid`).
 
 ```lua
 -- Получаем список веток
@@ -1487,9 +1487,9 @@ repo:branches()
 
 #### `repo:create_branch(name, opts?)`
 
-**Параметры:** `name` (`string`), opts: `target` (revspec, default HEAD), `force`.
+**Parameters:** `name` (`string`), opts: `target` (revspec, default HEAD), `force`.
 
-**Возврат:** `Task<string>` (refname).
+**Returns:** `Task<string>` (refname).
 
 ```lua
 -- Создаём ветку
@@ -1503,9 +1503,9 @@ repo:create_branch("hotfix", { target = "origin/main", force = true })
 
 #### `repo:branch_delete(name, opts?)`
 
-**Параметры:** `name`, opts: `type` (`"local"|"remote"`).
+**Parameters:** `name`, opts: `type` (`"local"|"remote"`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем ветку
@@ -1519,7 +1519,7 @@ repo:branch_delete("origin/old", { type = "remote" })
 
 #### `repo:branch_move(old_name, new_name, force?)`
 
-**Возврат:** `Task<string>`.
+**Returns:** `Task<string>`.
 
 ```lua
 -- Переименовываем ветку
@@ -1533,9 +1533,9 @@ repo:branch_move("dev", "develop", true)
 
 #### `repo:branch_set_upstream(name, upstream_or_nil)`
 
-**Параметры:** `name` (`string`), `upstream` (`string|nil`).
+**Parameters:** `name` (`string`), `upstream` (`string|nil`).
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Настраиваем upstream для ветки
@@ -1549,7 +1549,7 @@ repo:branch_set_upstream("main", nil) -- убрать upstream
 
 #### `repo:branch_upstream(name)`
 
-**Возврат:** `Task<string|nil>`.
+**Returns:** `Task<string|nil>`.
 
 ```lua
 -- Смотрим upstream ветки
@@ -1565,7 +1565,7 @@ repo:branch_upstream("develop")
 
 Список тегов.
 
-**Возврат:** `Task<table[]>` (`name`, `oid`).
+**Returns:** `Task<table[]>` (`name`, `oid`).
 
 ```lua
 -- Получаем список тегов
@@ -1581,7 +1581,7 @@ repo:tags(PrintTable)
 
 #### `repo:tag_create_lightweight(name, target?, force?)`
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Создаём lightweight-тег
@@ -1597,7 +1597,7 @@ repo:tag_create_lightweight("deploy-latest", "origin/main", true)
 
 **Параметры opts:** `force`, `name`, `email` (подпись).
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Создаём annotated-тег
@@ -1615,7 +1615,7 @@ repo:tag_create_annotated("nightly", "HEAD", "Nightly build", {})
 
 #### `repo:tag_delete(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем тег
@@ -1629,7 +1629,7 @@ repo:tag_delete("v0.1.0", function(ok) end)
 
 #### `repo:tag_lookup(name_or_rev)`
 
-**Возврат:** `Task<table>` (`oid`, `name`, `message`, `target_oid`, `tagger`, `commit_oid`).
+**Returns:** `Task<table>` (`oid`, `name`, `message`, `target_oid`, `tagger`, `commit_oid`).
 
 ```lua
 -- Получаем подробную информацию о теге
@@ -1649,7 +1649,7 @@ repo:tag_lookup("refs/tags/v1.0.0")
 
 #### `repo:remotes()`
 
-**Возврат:** `Task<table[]>` (`name`, `url`, `pushurl`).
+**Returns:** `Task<table[]>` (`name`, `url`, `pushurl`).
 
 ```lua
 -- Получаем список remote-ов
@@ -1665,7 +1665,7 @@ repo:remotes(PrintTable)
 
 #### `repo:remote_add(name, url)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Добавляем remote
@@ -1679,7 +1679,7 @@ repo:remote_add("backup", "git@github.com:org/backup.git")
 
 #### `repo:remote_delete(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем remote
@@ -1693,7 +1693,7 @@ repo:remote_delete("origin", function(ok, err) end)
 
 #### `repo:remote_set_url(name, url)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Меняем URL remote
@@ -1707,7 +1707,7 @@ repo:remote_set_url("origin", "git@github.com:org/new.git")
 
 #### `repo:remote_set_pushurl(name, url)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Меняем push URL remote
@@ -1721,7 +1721,7 @@ repo:remote_set_pushurl("origin", "https://github.com/org/repo.git")
 
 #### `repo:remote_rename(old, new)`
 
-**Возврат:** `Task<string[]>` (проблемные refspecs, если есть).
+**Returns:** `Task<string[]>` (проблемные refspecs, если есть).
 
 ```lua
 -- Переименовываем remote
@@ -1735,7 +1735,7 @@ repo:remote_rename("old", "new", function(problems) PrintTable(problems) end)
 
 #### `repo:remote_refspecs(name)`
 
-**Возврат:** `Task<table[]>` (`str`, `is_force`, `direction`, `src`, `dst`).
+**Returns:** `Task<table[]>` (`str`, `is_force`, `direction`, `src`, `dst`).
 
 ```lua
 -- Смотрим refspec-ы remote
@@ -1751,7 +1751,7 @@ repo:remote_refspecs("origin")
 
 #### `repo:remote_prune(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Чистим устаревшие remote-tracking ссылки
@@ -1767,7 +1767,7 @@ repo:remote_prune("origin", function(ok, err) end)
 
 Получает список refs удалённого репозитория.
 
-**Возврат:** `Task<table[]>` (`name`, `oid`, `loid`, `is_local`).
+**Returns:** `Task<table[]>` (`name`, `oid`, `loid`, `is_local`).
 
 ```lua
 -- Смотрим refs на удалённом сервере
@@ -1783,9 +1783,9 @@ repo:ls_remote("origin")
 
 #### `repo:fetch(remote?, opts?)`
 
-**Параметры:** `remote` (`string`, default `"origin"`), `opts.cred`.
+**Parameters:** `remote` (`string`, default `"origin"`), `opts.cred`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Забираем изменения с remote
@@ -1801,9 +1801,9 @@ repo:fetch() -- origin
 
 #### `repo:push(remote?, opts?)`
 
-**Параметры:** `remote` (default `"origin"`), opts: `refspec`/`refspecs`, `cred`.
+**Parameters:** `remote` (default `"origin"`), opts: `refspec`/`refspecs`, `cred`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Отправляем изменения на remote
@@ -1824,7 +1824,7 @@ repo:push("origin", { refspec = "refs/heads/main" })
 
 Fetch + fast-forward/merge.
 
-**Возврат:** `Task<string>` — `"up_to_date"`, `"fast_forward"`, `"merged"`, `"conflicts"`.
+**Returns:** `Task<string>` — `"up_to_date"`, `"fast_forward"`, `"merged"`, `"conflicts"`.
 
 ```lua
 -- Забираем и объединяем изменения
@@ -1845,7 +1845,7 @@ repo:pull() -- origin, без auth
 
 Diff index -> workdir.
 
-**Возврат:** `Task<table>` (`files_changed`, `insertions`, `deletions`, `files[]`).
+**Returns:** `Task<table>` (`files_changed`, `insertions`, `deletions`, `files[]`).
 
 ```lua
 -- Смотрим локальные изменения
@@ -1865,7 +1865,7 @@ end)
 
 Diff HEAD -> workdir (включая index).
 
-**Возврат:** `Task<table>`.
+**Returns:** `Task<table>`.
 
 ```lua
 -- Сравниваем HEAD и рабочую директорию
@@ -1881,7 +1881,7 @@ repo:diff_index()
 
 Diff между двумя tree/revspec.
 
-**Возврат:** `Task<table>`.
+**Returns:** `Task<table>`.
 
 ```lua
 -- Сравниваем две ревизии
@@ -1899,7 +1899,7 @@ repo:diff_tree("v1.0.0", "v1.1.0", function(d) PrintTable(d.files) end)
 
 Unified patch (текст).
 
-**Возврат:** `Task<string>`.
+**Returns:** `Task<string>`.
 
 ```lua
 -- Получаем patch в текстовом виде
@@ -1917,7 +1917,7 @@ end)
 
 #### `repo:merge_base(a, b)`
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Ищем общего предка двух веток/коммитов
@@ -1931,7 +1931,7 @@ repo:merge_base("HEAD", "origin/main")
 
 #### `repo:merge_analysis(their_rev)`
 
-**Возврат:** `Task<table>` (`analysis[]`, `preference_fastforward_only`, `preference_no_fast_forward`).
+**Returns:** `Task<table>` (`analysis[]`, `preference_fastforward_only`, `preference_no_fast_forward`).
 
 ```lua
 -- Проверяем, какой merge возможен
@@ -1949,7 +1949,7 @@ repo:merge_analysis("feature/x")
 
 Выполняет merge в рабочее дерево/индекс (без auto-commit).
 
-**Возврат:** `Task<bool>` (`true` если нет конфликтов).
+**Returns:** `Task<bool>` (`true` если нет конфликтов).
 
 ```lua
 -- Выполняем merge
@@ -1968,7 +1968,7 @@ repo:merge("feature/x")
 
 Merge двух коммитов в индекс (без изменения workdir).
 
-**Возврат:** `Task<table>` (`conflicts`, `tree_oid` при успехе).
+**Returns:** `Task<table>` (`conflicts`, `tree_oid` при успехе).
 
 ```lua
 -- Мержим два коммита в памяти
@@ -1986,7 +1986,7 @@ repo:merge_commits("HEAD", "origin/main")
 
 Применяет cherry-pick в workdir/index.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Применяем выбранный коммит
@@ -2002,7 +2002,7 @@ repo:cherry_pick("origin/main")
 
 Cherry-pick в памяти (возвращает индекс/конфликты).
 
-**Возврат:** `Task<table>` (`conflicts`, `tree_oid`).
+**Returns:** `Task<table>` (`conflicts`, `tree_oid`).
 
 ```lua
 -- Cherry-pick в памяти (без изменения workdir)
@@ -2018,7 +2018,7 @@ repo:cherrypick_commit("feature", "main")
 
 Revert коммита в workdir/index.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Откатываем коммит обратными изменениями
@@ -2034,7 +2034,7 @@ repo:revert("abc123")
 
 Revert в памяти.
 
-**Возврат:** `Task<table>` (`conflicts`, `tree_oid`).
+**Returns:** `Task<table>` (`conflicts`, `tree_oid`).
 
 ```lua
 -- Revert в памяти (без изменения workdir)
@@ -2050,9 +2050,9 @@ repo:revert_commit("badcommit", "main")
 
 Выполняет rebase (полный цикл) в async-задаче.
 
-**Параметры:** revspec-строки (`nil` допустим), opts: `name`, `email`.
+**Parameters:** revspec-строки (`nil` допустим), opts: `name`, `email`.
 
-**Возврат:** `Task<table>` (`finished`, `applied[]`) или таблица с ошибкой/конфликтом.
+**Returns:** `Task<table>` (`finished`, `applied[]`) или таблица с ошибкой/конфликтом.
 
 ```lua
 -- Выполняем rebase
@@ -2071,7 +2071,7 @@ repo:rebase("feature/x", "main", "main")
 
 Применяет diff к tree и возвращает новый tree OID.
 
-**Возврат:** `Task<string>`.
+**Returns:** `Task<string>`.
 
 ```lua
 -- Применяем diff к tree в памяти
@@ -2089,9 +2089,9 @@ repo:apply_to_tree("main^{tree}", "v1", "v2")
 
 Применяет diff к рабочей директории/индексу.
 
-**Параметры:** `location` = `"workdir"|"index"|"both"`.
+**Parameters:** `location` = `"workdir"|"index"|"both"`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Применяем diff к workdir/index
@@ -2105,7 +2105,7 @@ repo:apply("main", "feature/x", "both")
 
 #### `repo:ahead_behind(local_rev, upstream_rev)`
 
-**Возврат:** `Task<table>` (`ahead`, `behind`).
+**Returns:** `Task<table>` (`ahead`, `behind`).
 
 ```lua
 -- Считаем, насколько ветки разошлись
@@ -2121,7 +2121,7 @@ repo:ahead_behind("main", "upstream/main")
 
 #### `repo:graph_descendant_of(a, b)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Проверяем, является ли коммит потомком
@@ -2139,7 +2139,7 @@ repo:graph_descendant_of("feature", "main")
 
 #### `repo:stash_save(message?)`
 
-**Возврат:** `Task<string>` (OID).
+**Returns:** `Task<string>` (OID).
 
 ```lua
 -- Сохраняем локальные изменения в stash
@@ -2153,7 +2153,7 @@ repo:stash_save()
 
 #### `repo:stash_list()`
 
-**Возврат:** `Task<table[]>` (`index`, `message`, `oid`).
+**Returns:** `Task<table[]>` (`index`, `message`, `oid`).
 
 ```lua
 -- Смотрим список stash-записей
@@ -2169,7 +2169,7 @@ repo:stash_list(PrintTable)
 
 #### `repo:stash_apply(index?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Применяем stash без удаления
@@ -2183,7 +2183,7 @@ repo:stash_apply(2, function(ok, err) end)
 
 #### `repo:stash_pop(index?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Применяем stash и удаляем его
@@ -2197,7 +2197,7 @@ repo:stash_pop()
 
 #### `repo:stash_drop(index?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем stash-запись
@@ -2213,7 +2213,7 @@ repo:stash_drop(1)
 
 #### `repo:blame(path)`
 
-**Возврат:** `Task<table[]>` (`final_commit_id`, `final_start_line`, `lines_in_hunk`, `orig_path`, `final_signature`).
+**Returns:** `Task<table[]>` (`final_commit_id`, `final_start_line`, `lines_in_hunk`, `orig_path`, `final_signature`).
 
 ```lua
 -- Смотрим, кто менял строки файла
@@ -2233,7 +2233,7 @@ repo:blame("README.md")
 
 **Параметры opts:** `all`, `tags`.
 
-**Возврат:** `Task<string>`.
+**Returns:** `Task<string>`.
 
 ```lua
 -- Получаем имя ревизии по ближайшему тегу
@@ -2247,7 +2247,7 @@ repo:describe({ all = true })
 
 #### `repo:notes(notes_ref?)`
 
-**Возврат:** `Task<table[]>` (`note_oid`, `annotated_oid`).
+**Returns:** `Task<table[]>` (`note_oid`, `annotated_oid`).
 
 ```lua
 -- Смотрим git notes
@@ -2261,7 +2261,7 @@ repo:notes("refs/notes/commits")
 
 #### `repo:note_read(rev, notes_ref?)`
 
-**Возврат:** `Task<table>` (`id`, `message`).
+**Returns:** `Task<table>` (`id`, `message`).
 
 ```lua
 -- Читаем note
@@ -2279,7 +2279,7 @@ repo:note_read("HEAD", "refs/notes/commits")
 
 **Параметры opts:** `notes_ref`, `force`, `name`, `email`.
 
-**Возврат:** `Task<string>` (note OID).
+**Returns:** `Task<string>` (note OID).
 
 ```lua
 -- Создаём note
@@ -2293,7 +2293,7 @@ repo:note_create("HEAD", "ok", { notes_ref = "refs/notes/build" })
 
 #### `repo:note_delete(rev, opts?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Удаляем note
@@ -2307,7 +2307,7 @@ repo:note_delete("HEAD")
 
 #### `repo:submodules()`
 
-**Возврат:** `Task<table[]>` (`name`, `path`, `url`, `head_id`).
+**Returns:** `Task<table[]>` (`name`, `path`, `url`, `head_id`).
 
 ```lua
 -- Смотрим submodule-ы
@@ -2321,7 +2321,7 @@ repo:submodules()
 
 #### `repo:submodule_init(name, overwrite?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Инициализируем submodule
@@ -2335,7 +2335,7 @@ repo:submodule_init("libs/mylib", true)
 
 #### `repo:submodule_sync(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Синхронизируем URL submodule
@@ -2351,7 +2351,7 @@ repo:submodule_sync("libs/mylib", function(ok) end)
 
 **Параметры opts:** `init` (bool), `cred`.
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Обновляем submodule
@@ -2368,7 +2368,7 @@ repo:submodule_update("libs/mylib", {
 
 #### `repo:submodule_add(url, path, use_gitlink?)`
 
-**Возврат:** `Task<table>` (`name`, `path`).
+**Returns:** `Task<table>` (`name`, `path`).
 
 ```lua
 -- Добавляем submodule
@@ -2382,7 +2382,7 @@ repo:submodule_add("git@github.com:org/lib.git", "external/lib")
 
 #### `repo:worktrees()`
 
-**Возврат:** `Task<string[]>`.
+**Returns:** `Task<string[]>`.
 
 ```lua
 -- Смотрим worktree-ы
@@ -2396,7 +2396,7 @@ repo:worktrees()
 
 #### `repo:worktree_add(name, path)`
 
-**Возврат:** `Task<string>` (path).
+**Returns:** `Task<string>` (path).
 
 ```lua
 -- Создаём worktree
@@ -2410,7 +2410,7 @@ repo:worktree_add("test", "garrysmod/data/wt_test")
 
 #### `repo:worktree_prune(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Чистим worktree
@@ -2424,7 +2424,7 @@ repo:worktree_prune("test")
 
 #### `repo:worktree_lock(name, reason?)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Блокируем worktree
@@ -2438,7 +2438,7 @@ repo:worktree_lock("hotfix")
 
 #### `repo:worktree_unlock(name)`
 
-**Возврат:** `Task<bool>`.
+**Returns:** `Task<bool>`.
 
 ```lua
 -- Разблокируем worktree
@@ -2450,7 +2450,7 @@ repo:worktree_unlock("hotfix")
 repo:worktree_unlock("test")
 ```
 
-## Примеры для GMod-сервера
+## GMod server examples
 
 ### Авто-обновление конфигов при старте сервера
 
@@ -2564,7 +2564,7 @@ concommand.Add("git_push_config", function(ply)
 end)
 ```
 
-## Ограничения и безопасность
+## Limitations and safety
 
 - **Привилегии:** модуль имеет доступ к файловой системе процесса сервера и может работать с любым путём (ограничение путей намеренно не включено). Используйте только доверенный серверный код.
 - **Секреты:** не логируйте `token/password/private_key/passphrase`. Храните токены в защищённых файлах (`data/` или вне `garrysmod`) с корректными правами.
@@ -2573,6 +2573,6 @@ end)
 - **Платформы:** целевые платформы — win/linux x86/x64. Сборка проверялась на уровне `cargo check`; для релиза собирайте под каждый target на соответствующем toolchain/CI.
 - **Непокрытые низкоуровневые libgit2 C-хуки:** custom ODB/refdb/transport backends, refdb transactions, пошаговые stateful revwalk/rebase handle-объекты, packbuilder stepwise handle, построчные patch-callbacks в Lua. Это не обычные git-операции и требует отдельного Lua-контракта.
 
-## Лицензия
+## License
 
 MIT (см. `LICENSE`).
