@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::ffi::CString;
 
 use crate::error::lua_err;
 use crate::value::Value;

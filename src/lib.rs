@@ -7,7 +7,7 @@ mod task;
 mod util;
 mod value;
 
-use error::{git_err, lua_err};
+use error::git_err;
 use value::Value;
 
 #[gmod::gmod13_open]

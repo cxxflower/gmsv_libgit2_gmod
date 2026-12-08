@@ -1173,7 +1173,7 @@ unsafe extern "C-unwind" fn repo_describe(lua: gmod::lua::State) -> i32 {
         if opts.get("all").and_then(|v| v.as_bool()).unwrap_or(false) { dopt.describe_all(); }
         if opts.get("tags").and_then(|v| v.as_bool()).unwrap_or(false) { dopt.describe_tags(); }
         let describe = repo.describe(&dopt).map_err(git_err)?;
-        let mut fopt = git2::DescribeFormatOptions::new();
+        let fopt = git2::DescribeFormatOptions::new();
         let s = describe.format(Some(&fopt)).map_err(git_err)?;
         Ok(Value::String(s))
     }))
@@ -2054,7 +2054,7 @@ unsafe extern "C-unwind" fn repo_pack(lua: gmod::lua::State) -> i32 {
         let mut m = BTreeMap::new();
         m.insert("written".into(), Value::Integer(pb.written() as i64));
         m.insert("added".into(), Value::Integer(added));
-        m.insert("hash".into(), Value::String(pb.hash().map(|o| o.to_string()).unwrap_or_default()));
+        m.insert("hash".into(), Value::String(pb.name().unwrap_or("").to_string()));
         m.insert("size".into(), Value::Integer(buf.len() as i64));
         m.insert("data".into(), Value::Blob(buf.as_ref().to_vec()));
         Ok(Value::Map(m))

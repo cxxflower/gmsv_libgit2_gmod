@@ -39,7 +39,6 @@ pub fn git_err(e: git2::Error) -> Value {
         git2::ErrorClass::Worktree => "worktree",
         git2::ErrorClass::Sha1 => "sha",
         git2::ErrorClass::Http => "http",
-        _ => "unknown",
     };
     let code = match e.code() {
         git2::ErrorCode::GenericError => "generic",
@@ -70,7 +69,6 @@ pub fn git_err(e: git2::Error) -> Value {
         git2::ErrorCode::ApplyFail => "apply_fail",
         git2::ErrorCode::Owner => "owner",
         git2::ErrorCode::Timeout => "timeout",
-        _ => "unknown",
     };
     value::err_map(code, Some(class), e.message().to_string())
 }
