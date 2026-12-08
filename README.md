@@ -149,11 +149,11 @@ No nested callback ladder is required. `await` returns `nil, err` when an async 
 
 ```lua
 -- Проверяем, является ли путь git-репозиторием
-local repo, err = libgit2.is_repo("garrysmod/data/nope")
-if err then
-    print(err.code, err.class, err.message)
+if libgit2.is_repo("garrysmod/data/nope") then
+    print("repository found")
+else
+    print("not a repository")
 end
--- is_repo возвращает bool, но для других sync-функций используйте nil,err проверку
 ```
 
 ### Учётные данные (приватные репозитории)
