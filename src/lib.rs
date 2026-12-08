@@ -25,6 +25,7 @@ unsafe fn gmod13_open(lua: gmod::lua::State) -> i32 {
     register_function(lua, "discover", l_discover);
     register_function(lua, "is_repo", l_is_repo);
     register_function(lua, "_drain", l_drain);
+    register_async_helpers(lua);
 
     lua.set_global(gmod::lua_string!("libgit2"));
 
@@ -45,6 +46,13 @@ unsafe fn register_function(lua: gmod::lua::State, name: &str, f: unsafe extern 
     // set_field wants LuaString; for dynamic names use push+set_table
     let cname = std::ffi::CString::new(name).unwrap();
     lua.set_field(-2, cname.as_ptr());
+}
+
+unsafe fn register_async_helpers(lua: gmod::lua::State) {
+    lua.push_value(-1);
+    lua.load_buffer(include_str!("async.lua").as_bytes(), gmod::lua_string!("gmsv_libgit2.async"))
+        .expect("load built-in async helpers");
+    let _ = lua.pcall_ignore(1, 0);
 }
 
 unsafe fn register_think_hook(lua: gmod::lua::State) {

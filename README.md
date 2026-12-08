@@ -114,6 +114,33 @@ libgit2.open("garrysmod/data/repo", function(repo, err)
 end)
 ```
 
+### Linear code: `async` + `await`
+
+`libgit2.async` runs a function in a coroutine. `libgit2.await` accepts a function which receives one `done` callback; it returns the callback arguments unchanged. LibGit2 async operations call `done(value, nil)` or `done(nil, err)`.
+
+```lua
+libgit2.async(function()
+    local repo, err = libgit2.await(function(done)
+        return libgit2.open("garrysmod/data/repo", done)
+    end)
+    assert(not err, err and err.message or "open failed")
+
+    local _ok, fetch_err = libgit2.await(function(done)
+        return repo:fetch("origin", {}, done)
+    end)
+    assert(not fetch_err, fetch_err and fetch_err.message or "fetch failed")
+
+    local _ok2, push_err = libgit2.await(function(done)
+        return repo:push("origin", { refspec = "refs/heads/main" }, done)
+    end)
+    assert(not push_err, push_err and push_err.message or "push failed")
+
+    repo:free()
+end)
+```
+
+No nested callback ladder is required. `await` returns `nil, err` when an async operation reports an error; check it and return/roll back explicitly. Runtime errors inside the coroutine are rethrown.
+
 ### Возврат ошибок
 
 - Синхронные ошибки аргументов: обычно `nil, err`.
