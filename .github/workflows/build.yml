@@ -47,7 +47,9 @@ jobs:
           mkdir -p dist
           cp target/${{ matrix.target }}/release/${{ matrix.lib }} dist/${{ matrix.artifact }}
 
-      - name: Artifact info
-        run: |
-          ls -lh dist/${{ matrix.artifact }}
-          sha256sum dist/${{ matrix.artifact }} || shasum -a 256 dist/${{ matrix.artifact }}
+      - name: Upload artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
