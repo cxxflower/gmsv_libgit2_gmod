@@ -46,9 +46,12 @@ jobs:
         run: |
           mkdir -p dist
           cp target/${{ matrix.target }}/release/${{ matrix.lib }} dist/${{ matrix.artifact }}
+          ls -lh dist/${{ matrix.artifact }}
+          sha256sum dist/${{ matrix.artifact }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v3
+        continue-on-error: true
         with:
           name: ${{ matrix.artifact }}
           path: dist/${{ matrix.artifact }}
