@@ -48,7 +48,7 @@ jobs:
           cp target/${{ matrix.target }}/release/${{ matrix.lib }} dist/${{ matrix.artifact }}
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v3
         with:
           name: ${{ matrix.artifact }}
           path: dist/${{ matrix.artifact }}
