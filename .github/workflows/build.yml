@@ -23,46 +23,29 @@ jobs:
             artifact: gmsv_libgit2_linux.dll
             lib: libgmsv_libgit2.so
             packages: gcc-multilib g++-multilib
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            artifact: gmsv_libgit2_win64.dll
-            lib: gmsv_libgit2.dll
-            packages: ""
-          - os: windows-latest
-            target: i686-pc-windows-msvc
-            artifact: gmsv_libgit2_win32.dll
-            lib: gmsv_libgit2.dll
-            packages: ""
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Linux packages
-        if: runner.os == 'Linux' && matrix.packages != ''
+      - name: Install packages
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ${{ matrix.packages }}
+          apt-get update
+          apt-get install -y curl ca-certificates build-essential pkg-config perl make ${{ matrix.packages }}
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          targets: ${{ matrix.target }}
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain nightly --target ${{ matrix.target }} --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Build
-        run: cargo build --release --target ${{ matrix.target }}
+        run: |
+          . "$HOME/.cargo/env"
+          cargo build --release --target ${{ matrix.target }}
 
-      - name: Prepare artifact (Linux)
-        if: runner.os == 'Linux'
+      - name: Prepare artifact
         run: |
           mkdir -p dist
           cp target/${{ matrix.target }}/release/${{ matrix.lib }} dist/${{ matrix.artifact }}
-
-      - name: Prepare artifact (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.lib }}" "dist/${{ matrix.artifact }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
