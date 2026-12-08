@@ -80,3 +80,28 @@ pub fn lua_err(message: impl Into<String>) -> Value {
 pub fn internal_err(message: impl Into<String>) -> Value {
     value::err_map("internal", Some("internal"), message)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::value::Value;
+
+    #[test]
+    fn git_err_maps_code_class_and_message() {
+        let err = git2::Error::from_str("boom");
+        let mapped = git_err(err);
+        let Value::Map(map) = mapped else { panic!("expected map"); };
+
+        assert!(matches!(map.get("code"), Some(Value::String(s)) if s == "generic"));
+        assert!(matches!(map.get("class"), Some(Value::String(s)) if !s.is_empty()));
+        assert!(matches!(map.get("message"), Some(Value::String(s)) if s == "boom"));
+    }
+
+    #[test]
+    fn lua_err_shape() {
+        let Value::Map(map) = lua_err("bad arg") else { panic!("expected map"); };
+        assert!(matches!(map.get("code"), Some(Value::String(s)) if s == "invalid_argument"));
+        assert!(matches!(map.get("class"), Some(Value::String(s)) if s == "invalid"));
+        assert!(matches!(map.get("message"), Some(Value::String(s)) if s == "bad arg"));
+    }
+}

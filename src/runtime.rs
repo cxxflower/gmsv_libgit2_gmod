@@ -130,6 +130,21 @@ pub fn poll(id: u64) -> Option<TaskStatus> {
     rt.states.lock().unwrap().get(&id).map(|s| s.status.clone())
 }
 
+/// Returns terminal status and removes task state. Pending status is returned without removal.
+pub fn take(id: u64) -> Option<TaskStatus> {
+    let rt = inner();
+    let mut states = rt.states.lock().unwrap();
+    let is_terminal = matches!(
+        states.get(&id).map(|s| &s.status),
+        Some(TaskStatus::Ok(_) | TaskStatus::Err(_) | TaskStatus::Cancelled)
+    );
+    if is_terminal {
+        states.remove(&id).map(|s| s.status)
+    } else {
+        states.get(&id).map(|s| s.status.clone())
+    }
+}
+
 pub fn take_progress(id: u64) -> Vec<Value> {
     let rt = inner();
     let mut states = rt.states.lock().unwrap();
@@ -162,26 +177,123 @@ pub fn drain_completions() -> Vec<(u64, Result<Value, Value>, Option<i32>)> {
     let mut out = Vec::new();
     let mut states = rt.states.lock().unwrap();
     for (id, res) in completed {
-        if let Some(state) = states.get_mut(&id) {
-            if matches!(state.status, TaskStatus::Cancelled) {
-                let cb = state.callback.take();
-                out.push((id, Err(crate::value::err_map("cancelled", Some("callback"), "task cancelled")), cb));
-                continue;
-            }
-            state.status = match &res {
-                Ok(v) => TaskStatus::Ok(v.clone()),
-                Err(e) => TaskStatus::Err(e.clone()),
-            };
+        let Some(state) = states.get_mut(&id) else {
+            continue;
+        };
+        if matches!(state.status, TaskStatus::Cancelled) {
             let cb = state.callback.take();
-            out.push((id, res, cb));
+            let cancelled = Err(crate::value::err_map("cancelled", Some("callback"), "task cancelled"));
+            if cb.is_some() {
+                states.remove(&id);
+            }
+            out.push((id, cancelled, cb));
+            continue;
         }
+        state.status = match &res {
+            Ok(v) => TaskStatus::Ok(v.clone()),
+            Err(e) => TaskStatus::Err(e.clone()),
+        };
+        let cb = state.callback.take();
+        if cb.is_some() {
+            // Callback path: deliver once and drop state to avoid leaks.
+            states.remove(&id);
+        }
+        out.push((id, res, cb));
     }
     out
 }
 
-pub fn remove_task(id: u64) {
+/// Removes task state. Returns pending callback ref if any (caller must dereference it on Lua side).
+/// Removes task state. Returns pending callback ref if any (caller must dereference it on Lua side).
+pub fn remove_task(id: u64) -> Option<i32> {
     let rt = inner();
-    rt.states.lock().unwrap().remove(&id);
+    rt.states.lock().unwrap().remove(&id).and_then(|s| s.callback)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn wait_for_terminal(id: u64) {
+        for _ in 0..200 {
+            let _ = drain_completions();
+            if !matches!(poll(id), Some(TaskStatus::Pending)) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        panic!("task {id} did not complete in time");
+    }
+
+    #[test]
+    fn submit_and_take_removes_terminal_state() {
+        let id = submit(None, |_ctx| Ok(Value::Bool(true)));
+        wait_for_terminal(id);
+
+        let first = take(id);
+        assert!(matches!(first, Some(TaskStatus::Ok(Value::Bool(true)))));
+
+        let second = take(id);
+        assert!(matches!(second, None));
+    }
+
+    #[test]
+    fn callback_task_state_is_removed_after_drain() {
+        let id = submit(Some(123), |_ctx| Ok(Value::Integer(7)));
+
+        let mut item = None;
+        for _ in 0..200 {
+            let mut drained = drain_completions();
+            if let Some(pos) = drained.iter().position(|(task_id, _, _)| *task_id == id) {
+                item = Some(drained.swap_remove(pos));
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        let item = item.expect("completion for task");
+        match item {
+            (_, Ok(Value::Integer(7)), Some(cb)) => assert_eq!(cb, 123),
+            other => panic!("unexpected drained item: {other:?}"),
+        }
+
+        assert!(matches!(poll(id), None));
+    }
+
+    #[test]
+    fn cancelled_task_is_taken_once() {
+        let id = submit(None, |ctx| {
+            while !ctx.is_cancelled() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            ctx.check_cancelled()?;
+            Ok(Value::Nil)
+        });
+
+        assert!(cancel(id));
+        let first = take(id);
+        assert!(matches!(first, Some(TaskStatus::Cancelled)));
+        let second = take(id);
+        assert!(matches!(second, None));
+    }
+
+    #[test]
+    fn progress_is_drained() {
+        let id = submit(None, |ctx| {
+            ctx.push_progress(Value::String("step".into()));
+            Ok(Value::Bool(true))
+        });
+        wait_for_terminal(id);
+
+        let progress = take_progress(id);
+        assert!(matches!(progress.as_slice(), [Value::String(s)] if s == "step"));
+
+        let progress2 = take_progress(id);
+        assert!(progress2.is_empty());
+
+        let _ = take(id);
+    }
 }
 
 pub fn shutdown() {

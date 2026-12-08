@@ -221,8 +221,7 @@ unsafe extern "C-unwind" fn l_drain(lua: gmod::lua::State) -> i32 {
             }
             lua.dereference(cb_ref);
         }
-        // keep task state around for poll() until explicitly removed? For now remove after callback
-        // but pollers may want it. We'll leave it; GC/explicit cleanup can be added.
+        // State cleanup is handled by runtime/task (__gc, drain for callback tasks, poll take for polled tasks).
         let _ = id;
     }
     0

@@ -15,6 +15,9 @@ unsafe fn ensure_task_metatable(lua: gmod::lua::State) {
     lua.push_function(task_tostring);
     lua.set_field(-2, gmod::lua_string!("__tostring"));
 
+    lua.push_function(task_gc);
+    lua.set_field(-2, gmod::lua_string!("__gc"));
+
     lua.create_table(0, 8);
     push_method(lua, c"id", task_id);
     push_method(lua, c"poll", task_poll);
@@ -52,6 +55,18 @@ unsafe extern "C-unwind" fn task_tostring(lua: gmod::lua::State) -> i32 {
         Ok(id) => { lua.push_string(&format!("Task({id})")); 1 }
         Err(_) => { lua.push_string("Task(invalid)"); 1 }
     }
+}
+
+#[gmod::lua_function]
+unsafe extern "C-unwind" fn task_gc(lua: gmod::lua::State) -> i32 {
+    if let Ok(id) = get_task_id(lua) {
+        // Drop runtime state when the userdata is collected. If the job is still
+        // running, completion will be ignored because the state entry is gone.
+        if let Some(cb_ref) = runtime::remove_task(id) {
+            lua.dereference(cb_ref);
+        }
+    }
+    0
 }
 
 #[gmod::lua_function]
@@ -100,7 +115,7 @@ unsafe extern "C-unwind" fn task_poll(lua: gmod::lua::State) -> i32 {
         Ok(id) => id,
         Err(e) => { lua.push_nil(); e.push(lua); return 2; }
     };
-    match runtime::poll(id) {
+    match runtime::take(id) {
         Some(TaskStatus::Pending) => {
             lua.push_string("pending");
             1
