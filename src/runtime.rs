@@ -215,12 +215,6 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    static TEST_LOCK: Mutex<()> = Mutex::new(());
-
-    fn test_lock() -> std::sync::MutexGuard<'static, ()> {
-        TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
     fn wait_for_terminal(id: u64) {
         for _ in 0..200 {
             let _ = drain_completions();
@@ -234,7 +228,6 @@ mod tests {
 
     #[test]
     fn submit_and_take_removes_terminal_state() {
-        let _guard = test_lock();
         let id = submit(None, |_ctx| Ok(Value::Bool(true)));
         wait_for_terminal(id);
 
@@ -247,7 +240,6 @@ mod tests {
 
     #[test]
     fn callback_task_state_is_removed_after_drain() {
-        let _guard = test_lock();
         let id = submit(Some(123), |_ctx| Ok(Value::Integer(7)));
 
         let mut item = None;
@@ -271,7 +263,6 @@ mod tests {
 
     #[test]
     fn cancelled_task_is_taken_once() {
-        let _guard = test_lock();
         let id = submit(None, |ctx| {
             while !ctx.is_cancelled() {
                 std::thread::sleep(Duration::from_millis(5));
@@ -289,7 +280,6 @@ mod tests {
 
     #[test]
     fn progress_is_drained() {
-        let _guard = test_lock();
         let id = submit(None, |ctx| {
             ctx.push_progress(Value::String("step".into()));
             Ok(Value::Bool(true))
